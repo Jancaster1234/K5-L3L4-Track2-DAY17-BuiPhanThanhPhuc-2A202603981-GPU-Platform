@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: classifier-gpu
+  labels: {app: parcel-classifier, tier: gpu}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: parcel-classifier}
+  template:
+    metadata:
+      labels: {app: parcel-classifier, tier: gpu}
+    spec:
+      nodeSelector:
+        cloud.google.com/gke-accelerator: nvidia-tesla-t4
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      containers:
+        - name: classifier
+          image: registry.example.com/logix/parcel-classifier:1.0
+          env:
+            - {name: INFER_BATCH, value: "256"}
+            - {name: MAX_BATCH_WAIT_MS, value: "40"}
+          ports:
+            - {name: http, containerPort: 8080}
+          resources:
+            requests: {cpu: "2", memory: 4Gi, nvidia.com/gpu: 1}
+            limits: {memory: 6Gi, nvidia.com/gpu: 1}
+          startupProbe:          # cold start ~T_cold: weights load + warm-up batch
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:        # /ready returns 200 only after the model is loaded and a warm-up batch ran
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: classifier-gpu
+spec:
+  selector: {app: parcel-classifier}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: classifier-gpu
+spec:
+  scaleTargetRef: {name: classifier-gpu}
+  minReplicaCount: 1
+  maxReplicaCount: 4
+  cooldownPeriod: 120          # scale down slowly: a GPU replica costs T_cold to come back
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus.monitoring:9090
+        query: sum(classifier_queue_depth)
+        threshold: "300"       # ~ work one replica clears in 0.2 s at 1500 img/s (X * rho)
