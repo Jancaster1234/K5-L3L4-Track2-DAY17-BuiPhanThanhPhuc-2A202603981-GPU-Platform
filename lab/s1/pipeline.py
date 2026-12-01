@@ -18,9 +18,7 @@ from __future__ import annotations
 import numpy as np
 import torch
 import torch.nn.functional as F
-import torchvision
-import torchvision.transforms as T
-from PIL import Image
+from torchvision.models.resnet import BasicBlock, ResNet
 
 from lab.common import DATA
 
@@ -32,21 +30,55 @@ MEAN, STD = (0.491, 0.482, 0.447), (0.247, 0.243, 0.262)
 
 
 class ParcelImages(torch.utils.data.Dataset):
+    """Raw uint8 32x32x3 crops. No PIL, no float conversion on the CPU: the GPU does that."""
+
     def __init__(self, split: str):
         d = np.load(DATA / "cifar10k.npz")
-        self.x, self.y = d[f"x_{split}"], d[f"y_{split}"]
-        self.tf = T.Compose([T.ToTensor(), T.Normalize(MEAN, STD)])
+        self.x = torch.from_numpy(d[f"x_{split}"])            # (N, 32, 32, 3) uint8
+        self.y = torch.from_numpy(d[f"y_{split}"]).long()
 
     def __len__(self):
         return len(self.y)
 
     def __getitem__(self, i):
-        img = Image.fromarray(self.x[i]).resize((IMAGE_SIZE, IMAGE_SIZE), Image.BILINEAR)
-        return self.tf(img), int(self.y[i])
+        return self.x[i], self.y[i]
+
+
+class ParcelResNet(ResNet):
+    """torchvision ResNet-18 + on-GPU preprocessing.
+
+    Same parameters and state_dict keys as torchvision.models.resnet18, so the frozen fp32
+    reference loads our checkpoint unchanged. uint8 NHWC input is resized (bilinear, half-pixel
+    centres like PIL BILINEAR) and normalised on the device; float NCHW input is passed
+    through untouched.
+    """
+
+    def __init__(self, num_classes: int = 10):
+        super().__init__(BasicBlock, [2, 2, 2, 2], num_classes=num_classes)
+        # (x/255 - mean)/std == (x - 255*mean) / (255*std); not saved in the state_dict
+        self.register_buffer("pix_mean", torch.tensor(MEAN).view(1, 3, 1, 1) * 255, persistent=False)
+        self.register_buffer("pix_std", torch.tensor(STD).view(1, 3, 1, 1) * 255, persistent=False)
+
+    def preprocess(self, x: torch.Tensor) -> torch.Tensor:
+        x = x.permute(0, 3, 1, 2).float()                    # NHWC uint8 -> NCHW float (0..255)
+        if x.shape[-1] != IMAGE_SIZE or x.shape[-2] != IMAGE_SIZE:
+            # PIL resizes horizontally, then vertically, rounding half-up to uint8 after each
+            # pass. Doing the same keeps the input bit-identical to the fp32 reference.
+            x = F.interpolate(x, size=(x.shape[-2], IMAGE_SIZE), mode="bilinear", align_corners=False)
+            x = x.add_(0.5).floor_().clamp_(0, 255)
+            x = F.interpolate(x, size=(IMAGE_SIZE, IMAGE_SIZE), mode="bilinear", align_corners=False)
+            x = x.add_(0.5).floor_().clamp_(0, 255)
+        x = (x - self.pix_mean.float()) / self.pix_std.float()
+        return x.to(self.conv1.weight.dtype)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if x.dtype == torch.uint8:
+            x = self.preprocess(x)
+        return super().forward(x)
 
 
 def build_model() -> torch.nn.Module:
-    return torchvision.models.resnet18(num_classes=10)
+    return ParcelResNet(num_classes=10)
 
 
 def make_optimizer(model):
