@@ -42,14 +42,14 @@ Số liệu lấy từ benchmark và profile summary trong `results/s1/`, chạy
 - **Nút thắt:** layout dữ liệu chưa khớp tốt với đường convolution tối ưu của cuDNN.
 - **Đổi gì:** chuyển model và tensor sang `channels_last`.
 - **Số trước/sau:** train 890 → 912 ảnh/s; infer 12.426 → 11.943 ảnh/s; p95 8,55 ms; chờ/tính 1,4/20,1 ms.
-- **Vì sao:** layout này có thể giúp convolution fp16, nhưng mức thay đổi ở lượt đo này nhỏ: train nhích lên, còn inference giảm nhẹ. Không phải tối ưu nào cũng cải thiện mọi chỉ số.
+- **Vì sao:** layout này có thể giúp convolution fp16, nhưng train chỉ nhích lên; inference giảm khoảng 4%, mức nhỏ hơn nhiễu giữa các lượt chạy đơn lẻ trên Colab nên chưa đủ để kết luận channels-last làm chậm inference.
 
 ## no-item-sync
 
 - **Nút thắt:** đồng bộ GPU với CPU khi lấy loss từng step có thể làm CPU chờ GPU.
 - **Đổi gì:** bỏ đồng bộ/lấy scalar loss từng item; giữ tensor trên GPU và gom về sau.
 - **Số trước/sau:** train 912 → 1.028 ảnh/s; infer 11.943 → 7.687 ảnh/s; p95 17,8 ms; chờ/tính 1,4/20,6 ms.
-- **Vì sao:** bỏ sync giúp train xếp công việc GPU liên tục hơn, nhưng inference ở lượt này giảm và p95 tăng. Vì vậy cần nhìn cả bộ chỉ số thay vì chỉ chọn theo train throughput.
+- **Vì sao:** bỏ đồng bộ ở mỗi step giúp train xếp công việc GPU liên tục hơn, tăng khoảng 13%. Hàm inference không đổi; mức giảm infer và p95 cao hơn ở lượt này là nhiễu đo, không thể quy cho thay đổi train. Trên Colab dùng chung, chênh lệch dưới khoảng 30–40% giữa hai lượt đơn lẻ chưa đủ để kết luận.
 
 ## train-batch128
 
@@ -63,8 +63,10 @@ Số liệu lấy từ benchmark và profile summary trong `results/s1/`, chạy
 - **Nút thắt:** thử giảm overhead inference còn lại bằng cách compile model.
 - **Đổi gì:** bật `torch.compile` cho inference.
 - **Số trước/sau:** so với `train-batch128`, train 4.792 → 4.755 ảnh/s, infer 12.785 → 8.174 ảnh/s, p95 16,5 ms; cold start tăng lên 24,2 s. Chờ/tính là 1,5/50,9 ms.
-- **Vì sao:** compile làm tăng cold start rất nhiều mà throughput inference của lượt đo này lại giảm. Mình không export tag này; `train-batch128` nhanh và khởi động ổn định hơn.
+- **Vì sao:** compile làm tăng cold start rất nhiều; throughput inference lượt này cũng thấp hơn. Train giảm chưa tới 1% dù code train không đổi, nên xem là nhiễu giữa lượt đo; mức giảm infer cần được đo lặp lại trước khi kết luận compile làm chậm. Mình không export tag này vì cold start 24,2 s và kết quả infer thấp hơn ở lượt hiện tại.
 
 ## Kết luận
 
 Mình export `train-batch128`: train đạt 4.792 ảnh/s, infer 12.785 ảnh/s, p95 8,65 ms và agreement 0,9995; loss tail 1,727 so với baseline 1,921. `T_cold = 0,29 s` trong `results/s1.json` là cold path benchmark trong process Python: tạo model, load weights, prepare/compile nếu bật và chạy batch đầu; thời gian đó không bao gồm khởi tạo pod hay pull image.
+
+
