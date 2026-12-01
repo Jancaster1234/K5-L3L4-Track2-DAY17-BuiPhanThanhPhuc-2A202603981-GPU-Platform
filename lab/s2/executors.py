@@ -7,12 +7,13 @@ where `tasks` is a list of tuples of ints and `fn(*task)` does one unit of work.
 Status:
     run_sequential   given
     run_threads      given
-    run_processes    given, but it does NOT work yet on Windows/macOS (or with spawn). Find out why.
-    run_async        TODO (IO work only: use the async variant of W3)
+    run_processes    fixed: the lambda wrapper could not be pickled for spawned children
+    run_async        done: Semaphore(n) caps in-flight calls, gather() keeps task order
 """
 from __future__ import annotations
 
 import asyncio
+import multiprocessing as mp
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 
@@ -26,13 +27,24 @@ def run_threads(fn, tasks, n):
 
 
 def run_processes(fn, tasks, n):
-    with ProcessPoolExecutor(max_workers=n) as ex:
-        return list(ex.map(lambda t: fn(*t), tasks))
+    # A lambda cannot be pickled, so it can never reach a spawned child. Send the
+    # module-level `fn` itself and let map() unpack the task tuples column by column.
+    if not tasks:
+        return []
+    with ProcessPoolExecutor(max_workers=n, mp_context=mp.get_context("spawn")) as ex:
+        return list(ex.map(fn, *zip(*tasks)))
 
 
 async def run_async(afn, tasks, n):
     """Run `afn(*task)` coroutines with at most n in flight. Return results in task order."""
-    raise NotImplementedError("TODO: section 2, stage 4")
+    sem = asyncio.Semaphore(n)
+
+    async def one(t):
+        async with sem:
+            return await afn(*t)
+
+    # gather() returns results in the order the coroutines were passed in.
+    return await asyncio.gather(*(one(t) for t in tasks))
 
 
 RUNNERS = {"sequential": run_sequential, "threads": run_threads, "processes": run_processes}
