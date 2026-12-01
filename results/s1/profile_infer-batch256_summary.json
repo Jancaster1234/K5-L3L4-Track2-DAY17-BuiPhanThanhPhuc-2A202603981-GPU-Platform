@@ -1,0 +1,7 @@
+{
+  "tag": "infer-batch256",
+  "data_wait_ms": 1.4244540000163397,
+  "compute_ms": 21.274010999945858,
+  "time": 1796143780.3008883,
+  "device": "cuda"
+}

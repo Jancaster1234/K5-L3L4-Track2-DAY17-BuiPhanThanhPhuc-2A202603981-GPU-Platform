@@ -1,0 +1,7 @@
+{
+  "tag": "train-batch128",
+  "data_wait_ms": 1.457650000020294,
+  "compute_ms": 52.921479000019644,
+  "time": 1796143838.8632884,
+  "device": "cuda"
+}

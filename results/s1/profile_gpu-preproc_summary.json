@@ -1,0 +1,7 @@
+{
+  "tag": "gpu-preproc",
+  "data_wait_ms": 1.8895199999633405,
+  "compute_ms": 29.020887000001494,
+  "time": 1796143744.5339696,
+  "device": "cuda"
+}

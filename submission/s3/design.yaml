@@ -49,13 +49,13 @@ tiers:
     scale_signal: "queue_depth"
     gpu: {type: none, per_replica: 0, sharing: none}
 evidence:
-  from_s1: {X_gpu_img_s: 2500.0, T_cold_s: 20.0}
-  from_s2: {queue_policy_p95_wait_s: 4.0, cpu_policy_p95_wait_s: 135.0}
+  from_s1: {X_gpu_img_s: 12785.216444002355, T_cold_s: 0.2851553870000316}
+  from_s2: {queue_policy_p95_wait_s: 1, cpu_policy_p95_wait_s: 135}
 cost:
   gpu_hour_usd: 0.35          # on-demand T4 price class
   gpu_hours_per_day_min: 24   # 1 GPU always on
-  gpu_hours_per_day_peak: 36  # 2 GPUs during ~12 busy hours
-  usd_per_1k_requests: 0.00015  # 36 h * 0.35 = 12.6 USD/day over 1000 rps avg * 86400 s = 86.4 M requests
+  gpu_hours_per_day_peak: 28  # 2nd GPU only 17:30-21:30 (4 h)
+  usd_per_1k_requests: 0.00011  # 28 h * 0.35 = 9.8 USD/day over 1000 rps avg * 86400 s = 86.4 M requests
 failure_modes:
   - what: "Evening wave arrives faster than a new GPU replica becomes Ready (T_cold), queue grows past the SLO"
     detect: "queue depth per classifier replica and p95 wait > 200 ms for 1 min"
