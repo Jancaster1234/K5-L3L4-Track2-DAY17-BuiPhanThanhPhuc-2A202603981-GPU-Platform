@@ -4,7 +4,7 @@
 
 - Họ và tên: Bui Phan Thanh Phuc
 - MSSV: 2A202603981
-- Lớp: K5 · L3L4 · Track 2
+- Lớp: L3 · Track 2
 - Email: thanhphuccrkh@gmail.com
 - Link repo bài nộp: https://github.com/Jancaster1234/K5-L3L4-Track2-DAY17-BuiPhanThanhPhuc-2A202603981-GPU-Platform
 - Ngày học Day17: 01/12/2026
