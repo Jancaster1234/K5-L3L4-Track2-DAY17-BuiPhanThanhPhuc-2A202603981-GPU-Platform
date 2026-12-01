@@ -4,8 +4,8 @@
 
 - Họ và tên: Bui Phan Thanh Phuc
 - MSSV: 2A202603981
-- Lớp:
-- Email:
+- Lớp: K5 · L3L4 · Track 2
+- Email: thanhphuccrkh@gmail.com
 - Link repo bài nộp: https://github.com/Jancaster1234/K5-L3L4-Track2-DAY17-BuiPhanThanhPhuc-2A202603981-GPU-Platform
 - Ngày học Day17: 01/12/2026
 - Môi trường: S1 chạy trên Google Colab, Tesla T4, driver 580.82.07, PyTorch 2.14.1+cu130; S2 chạy trên laptop Windows, Python 3.12.
