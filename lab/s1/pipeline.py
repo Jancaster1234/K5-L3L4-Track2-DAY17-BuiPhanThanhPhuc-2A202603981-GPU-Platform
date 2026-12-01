@@ -23,7 +23,7 @@ from torchvision.models.resnet import BasicBlock, ResNet
 from lab.common import DATA
 
 IMAGE_SIZE = 64          # the camera crop size used at the sorting station
-BATCH_SIZE = 16
+BATCH_SIZE = 128         # fewer, fuller steps; loss after 1 epoch checked against the 1.15x guard
 INFER_BATCH = 256        # batch 16 leaves the GPU mostly idle between kernel launches
 NUM_WORKERS = 2          # Colab/Kaggle give ~2 vCPU: overlap PIL work with GPU compute
 AMP = True               # fp16 on CUDA: T4 tensor cores only kick in for fp16 (no bf16 on sm_75)
