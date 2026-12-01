@@ -4,7 +4,10 @@
 
 - Họ và tên: Bui Phan Thanh Phuc
 - MSSV: 2A202603981
-- Lớp, email, link repo, ngày học Day17: chưa có trong thông tin hiện tại, cần điền theo LMS.
+- Lớp:
+- Email:
+- Link repo bài nộp: https://github.com/Jancaster1234/K5-L3L4-Track2-DAY17-BuiPhanThanhPhuc-2A202603981-GPU-Platform
+- Ngày học Day17: 01/12/2026
 - Môi trường: S1 chạy trên Google Colab, Tesla T4, driver 580.82.07, PyTorch 2.14.1+cu130; S2 chạy trên laptop Windows, Python 3.12.
 - Nguồn S1: số đo thật trên T4, không dùng fixture.
 
@@ -20,12 +23,11 @@ Bằng chứng môi trường ở [STACK.md](../../submission/s1/STACK.md); phâ
 
 ### S2 — Cụm worker
 
-Dự đoán trước matrix được lưu trong [predictions.yaml](../../submission/s2/predictions.yaml), commit `a0d80b5` lúc 23:52. [FINDINGS.md](../../submission/s2/FINDINGS.md) giải thích matrix và scaling; bằng chứng tổng ở [s2.json](../../results/s2.json), kèm matrix, scaling, shard và hai replay autoscaler trong `results/s2/`. Shard xử lý đúng 6.000/6.000 kiện, không trùng/mất, imbalance 1,02×.
+Dự đoán trước matrix được lưu trong [predictions.yaml](../../submission/s2/predictions.yaml), commit `e182ebc`, trước khi chạy matrix. [FINDINGS.md](../../submission/s2/FINDINGS.md) giải thích matrix và scaling; bằng chứng tổng ở [s2.json](../../results/s2.json), kèm matrix, scaling, shard và hai replay autoscaler trong `results/s2/`. Shard xử lý đúng 6.000/6.000 kiện, không trùng/mất, imbalance 1,02×.
 
 ### S3 — Thiết kế scale
 
-Mình chọn phân loại ảnh kiện hàng LogiX-VN; tám mục nằm trong [DESIGN.md](../../submission/s3/DESIGN.md), số máy đọc trong [design.yaml](../../submission/s3/design.yaml), manifest ở `submission/s3/manifests/`. Sau khi cập nhật sizing mới, cần đồng bộ `design.yaml` và chạy lại checker.
-
+Mình chọn phân loại ảnh kiện hàng LogiX-VN; tám mục nằm trong [DESIGN.md](../../submission/s3/DESIGN.md), số máy đọc trong [design.yaml](../../submission/s3/design.yaml), manifest ở `submission/s3/manifests/`.
 ## 4. Quyết định kỹ thuật
 
 `train-batch128` đạt 4.792 ảnh/s, gấp 6,2× baseline 771 ảnh/s; loss tail là 1,727 so với 1,921. Với S2, 8 process chỉ cho W1 speed-up 2,37×, nên mình không xem tăng worker là tăng tốc tuyến tính. Một con số mình có thể giải thích là queue autoscaler: với seed 1398 và `T_cold = 0,29 s`, p95 chờ là 1 s, không vi phạm SLO, cost 315.
@@ -36,8 +38,7 @@ Tải CIFAR-10 trên Colab quá chậm nên mình tạo `cifar10k.npz` trên lap
 
 ## 6. Tự đánh giá
 
-Lần tự kiểm ghi trong `results/score_public.json` đạt **67/67**. Bài được nộp lúc 23:52 ở commit `a0d80b5`; phần bổ sung sau hạn nằm ở các commit mới. Mình có dùng Claude để viết/sửa code trong `lab/`, `bench_steps.sh`, `STACK.md`, manifest và bản nháp `design.yaml`; các phần phân tích còn lại mình làm theo hướng dẫn dạng câu hỏi và tự đối chiếu số với benchmark. Sau khi sửa sizing S3 cần chạy lại checker trước khi chốt.
-
+Lần tự kiểm ghi trong `results/score_public.json` đạt **67/67**. Bài trước hạn chốt ở commit `90fed66` (23:59); phần bổ sung sau hạn bắt đầu từ commit `423834e`. Mình có dùng Claude để viết/sửa code trong `lab/`, `bench_steps.sh`, `STACK.md`, manifest và bản nháp `design.yaml`; các phần phân tích còn lại mình làm theo hướng dẫn dạng câu hỏi và tự đối chiếu số với benchmark.
 ## 7. Tài liệu tham khảo
 
 Mình dùng hướng dẫn và mã có sẵn trong repo: `docs/s1-gpu.md`, `docs/s2-cluster.md`, `docs/s3-design.md`, `lab/s1/prepare_data.py` và `lab/s1/bench.py`. Không dùng benchmark của người khác; số liệu S1 là từ lượt chạy T4 của mình.
