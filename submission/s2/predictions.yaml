@@ -1,0 +1,6 @@
+# Section 2 · predictions saved before running the matrix.
+# n_workers follows results/local.json: suggested_n_workers = 8.
+n_workers: 8
+w1_route_cost:   {threads: 1.0, processes: 2.5, async: 1.0, why: "Threads and async cannot parallelize pure Python while it holds the GIL; processes can use multiple cores, though spawn overhead limits the gain."}
+w2_checksum:     {threads: 4.0, processes: 4.0, async: 1.0, why: "hashlib releases the GIL during large updates, so threads can overlap hashing; processes also use cores but startup and memory bandwidth limit scaling, while async runs CPU work serially."}
+w3_remote_call:  {threads: 7.0, processes: 5.0, async: 7.0, why: "The 60 ms calls mostly wait on I/O, so threads and bounded async overlap up to eight requests; processes also overlap waits but pay spawn overhead."}
