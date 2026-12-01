@@ -26,7 +26,8 @@ IMAGE_SIZE = 64          # the camera crop size used at the sorting station
 BATCH_SIZE = 16
 INFER_BATCH = 256        # batch 16 leaves the GPU mostly idle between kernel launches
 NUM_WORKERS = 2          # Colab/Kaggle give ~2 vCPU: overlap PIL work with GPU compute
-MEAN, STD = (0.491, 0.482, 0.447), (0.247, 0.243, 0.262)
+AMP = True               # fp16 on CUDA: T4 tensor cores only kick in for fp16 (no bf16 on sm_75)
+MEAN, STD =(0.491, 0.482, 0.447), (0.247, 0.243, 0.262)
 
 
 class ParcelImages(torch.utils.data.Dataset):
@@ -95,15 +96,23 @@ def infer_loader():
                                        shuffle=False, num_workers=NUM_WORKERS)
 
 
+def _use_amp(device) -> bool:
+    return AMP and device.type == "cuda"
+
+
 def train_one_epoch(model, opt, loader, device) -> list[float]:
     model.train()
     losses = []
+    amp = _use_amp(device)
+    scaler = torch.amp.GradScaler("cuda", enabled=amp)     # fp16 gradients need loss scaling
     for step, (x, y) in enumerate(loader):
         x, y = x.to(device), y.to(device)
-        loss = F.cross_entropy(model(x), y)
+        with torch.autocast(device.type, dtype=torch.float16, enabled=amp):
+            loss = F.cross_entropy(model(x), y)
         opt.zero_grad()
-        loss.backward()
-        opt.step()
+        scaler.scale(loss).backward()
+        scaler.step(opt)
+        scaler.update()
         losses.append(loss.item())
         if step % 100 == 0:
             print(f"  step {step:4d}  loss {np.mean(losses[-100:]):.3f}")
@@ -111,7 +120,10 @@ def train_one_epoch(model, opt, loader, device) -> list[float]:
 
 
 def prepare_for_inference(model, device):
-    return model.to(device).eval()
+    model = model.to(device).eval()
+    if _use_amp(device):
+        model = model.half()          # preprocess() casts its output to conv1's dtype
+    return model
 
 
 @torch.no_grad()
