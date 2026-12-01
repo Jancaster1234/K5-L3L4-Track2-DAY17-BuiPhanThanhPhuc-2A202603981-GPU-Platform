@@ -39,13 +39,11 @@ Trung bình ba giá trị là **s ≈ 0.31**. Có thể hiểu là khoảng 31% 
 
 ## So sánh autoscaler
 
-Mình replay hai policy với trace seed **1398** (từ `submission/student.txt`) và `T_cold = 20 s` theo fixture S1. Các số dưới đây là kết quả mô phỏng xác định trong `lab/s2/sim.py`, chưa phải lần chạy process live.
+Hai policy replay trên cùng trace seed **1398**, với `T_cold = 0,29 s` đo được và export trong `results/s1.json`. Đây là mô phỏng xác định; kết quả nằm trong hai file `results/s2/autoscale_*_sim.json`.
 
 | Policy | p95 chờ | Vi phạm SLO 2 s | Worker-giây | Task-giây trễ | Cost |
 |---|---:|---:|---:|---:|---:|
-| CPU/HPA | 135 s | 93.99% | 217 | 110,506 | 22,318.2 |
-| Queue | 4 s | 8.70% | 895 | 390 | 973.0 |
+| CPU/HPA | 135 s | 93,99% | 217 | 110.506 | 22.318,2 |
+| Queue | 1 s | 0,00% | 315 | 0 | 315,0 |
 
-Cost được tính bằng `worker-giây + 0.2 × task-giây trễ`. Policy queue dùng nhiều worker hơn nên worker-giây tăng từ 217 lên 895, nhưng hàng đợi giảm mạnh: task-giây trễ từ 110,506 xuống 390. Tổng cost của queue thấp hơn khoảng 23 lần trong trace này. CPU/HPA phản ứng kém vì workload chủ yếu chờ I/O; worker bận vẫn chỉ dùng khoảng 15% CPU, dù hàng đợi có thể đang dài. Policy queue theo dõi backlog trực tiếp nên phù hợp hơn với workload này.
-
-Các số autoscale phụ thuộc seed và cold start. Workspace hiện chưa có `results/s1.json` hay file `autoscale_*_sim.json`; nếu lần chạy của bạn dùng `T_cold` hoặc seed khác, cần thay bảng này bằng số trong hai file kết quả autoscale.
+Cost = `worker-giây + 0,2 × task-giây trễ`. Queue tốn thêm 98 worker-giây nhưng không có task nào trễ SLO trong trace này, nên cost giảm khoảng 71 lần. CPU/HPA không scale vì worker I/O-bound dùng ít CPU dù backlog dài; policy queue nhìn backlog trực tiếp nên phản ứng đúng hơn.

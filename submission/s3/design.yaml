@@ -26,13 +26,13 @@ tiers:
     kind: "Deployment"
     bound: "gpu"
     load_share: 1.0
-    per_replica_rps: 2500     # X_gpu_img_s from results/s1.json (batch 256)
+    per_replica_rps: 12785    # X_gpu_img_s from results/s1.json (batch 256, tag train-batch128)
     target_util: 0.6          # headroom so batching delay stays inside the 200 ms SLO
-    replicas_peak: 2          # ceil(3000 / (2500*0.6)) = ceil(2.0)
+    replicas_peak: 1          # ceil(3000 / (12785*0.6)) = ceil(0.39); a 2nd GPU 17:30-21:30 is the N+1 spare
     replicas_min: 1
     latency_s: 0.15           # batch fill wait + p95 batch latency
     in_flight: 450            # 3000 * 0.15
-    cold_start_s: 20          # T_cold_s from results/s1.json
+    cold_start_s: 20          # pod estimate (image pull + CUDA init); S1 measured only 0.29 s in-process
     scale_signal: "queue_depth"
     gpu: {type: "nvidia-tesla-t4", per_replica: 1, sharing: dedicated}
   - name: "result-writer"
