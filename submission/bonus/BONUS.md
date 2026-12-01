@@ -12,4 +12,5 @@ Chênh lệch tăng khi N lên 4 vì các process cùng một laptop tranh băng
 
 Cả hai cách đều xử lý đúng **6.000/6.000 kiện**, không mất, không trùng và imbalance **1,02**. Khi worker Ray đã chạy sẵn, shard mất **0,95 s**; multiprocessing dùng `spawn` lại mỗi lần mất **4,80 s**. Ray có ít dòng logic hơn (22 so với 30), và `ray.put` cho phép đưa dữ liệu vào object store để các worker dùng chung thay vì gửi lại nhiều bản sao.
 
-Điểm cần tính vào là `ray.init` mất **14,2 s**. Nếu chỉ chạy một lượt, tổng thời gian khởi tạo và xử lý của Ray khoảng 15,15 s, lâu hơn multiprocessing 4,80 s. Ray hợp hơn khi cluster đã sống hoặc có nhiều đợt việc liên tiếp để chia đều chi phí khởi động; với một job ngắn, chạy một lần rồi thoát, multiprocessing đơn giản và nhanh hơn theo số đo này.
+Điểm cần tính vào là `ray.init` mất **14,2 s**. Nếu chỉ chạy một lượt, tổng thời gian khởi tạo và xử lý của Ray khoảng 15,11 s, lâu hơn multiprocessing 4,80 s. Giải bất đẳng thức `14,16 + 0,95k < 4,80k` cho thấy Ray bắt đầu lợi hơn từ khoảng lượt thứ 4 (k nguyên). Vì vậy Ray hợp khi cluster đã sống hoặc có nhiều đợt việc liên tiếp; với job ngắn chạy một lần rồi thoát, multiprocessing đơn giản và nhanh hơn theo số đo này.
+

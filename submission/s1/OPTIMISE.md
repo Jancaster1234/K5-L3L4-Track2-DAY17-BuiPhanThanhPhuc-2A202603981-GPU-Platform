@@ -1,44 +1,70 @@
 # OPTIMISE · Các lượt tối ưu S1
 
-Số liệu dưới đây lấy từ `results/s1/bench_*.json` và các profile summary tương ứng. Mỗi lượt được chạy trên Tesla T4; ảnh/seed giữ nguyên theo benchmark.
+Số liệu lấy từ benchmark và profile summary trong `results/s1/`, chạy trên Tesla T4 với cùng dataset và seed. Mỗi tag chỉ thay đổi một thứ so với tag ngay trước đó.
 
 ## baseline
 
-- **Nút thắt:** profile ghi 5,8 ms chờ dữ liệu và 16,7 ms tính mỗi step. Phần tính lâu gần gấp ba thời gian chờ, nên train bị giới hạn chủ yếu bởi tính toán, không phải DataLoader.
-- **Đổi gì:** chưa tối ưu; dùng batch 16 và `num_workers=0` làm mốc.
-- **Số trước/sau:** mốc ban đầu là 771 ảnh/s train, 1.920 ảnh/s inference, p95 inference 3,53 ms.
-- **Vì sao:** cần baseline để biết thay đổi nào tác động thật. Profile cho thấy giảm thời gian chờ dữ liệu thôi sẽ khó tăng tốc train nhiều khi compute vẫn chiếm phần lớn step.
+- **Nút thắt:** chờ dữ liệu 5,8 ms, tính 16,7 ms mỗi step. Phần tính lâu gần ba lần phần chờ, nên train chủ yếu bị giới hạn bởi compute.
+- **Đổi gì:** mốc ban đầu, batch 16 và `num_workers=0`.
+- **Số đo:** train 771 ảnh/s, infer 1.920 ảnh/s, p95 infer 3,53 ms.
+- **Vì sao:** dùng làm mốc để so các thay đổi sau.
+
+## workers2
+
+- **Nút thắt:** baseline có 5,8 ms chờ dữ liệu mỗi step.
+- **Đổi gì:** tăng `num_workers` từ 0 lên 2.
+- **Số trước/sau:** train 771 → 723 ảnh/s; infer 1.920 → 1.053 ảnh/s; p95 infer 14,5 ms; chờ/tính còn 1,6/23,7 ms.
+- **Vì sao:** thời gian chờ giảm, nhưng hai worker tốn thêm CPU và điều phối trên Colab có 2 vCPU. Với workload nhỏ, lợi ích nạp dữ liệu không bù được overhead; throughput thực tế còn giảm.
 
 ## gpu-preproc
 
-- **Nút thắt:** có khoảng 5,8 ms chờ dữ liệu, nhưng compute đã mất 16,7 ms/step. Với batch 16 và model ảnh nhỏ, từng kernel chạy ít việc; overhead launch/điều phối kernel chiếm tỷ trọng đáng kể nên GPU chưa được tận dụng tốt.
-- **Đổi gì:** chuyển resize/normalize sang GPU và đặt `num_workers=2`. Lưu ý commit này gộp cả `workers2`, nên không tách riêng được tác động của hai thay đổi.
-- **Số trước/sau:** chờ dữ liệu giảm 5,8 → 1,9 ms/step, nhưng train chỉ từ 771 lên 777 ảnh/s (1,01×). Inference tăng từ 1.920 lên 2.622 ảnh/s; p95 từ 3,53 lên 4,55 ms.
-- **Vì sao:** train vốn không bị chặn chính bởi DataLoader; đưa tiền xử lý sang GPU chỉ chuyển phần việc, không giảm phần tính toán của ResNet. Số đo cho thấy bước này gần như không giúp train, dù giảm được thời gian chờ dữ liệu.
+- **Nút thắt:** worker đã giảm thời gian chờ, nhưng phần chuẩn bị ảnh trên CPU vẫn tốn công.
+- **Đổi gì:** chuyển resize và normalize sang GPU.
+- **Số trước/sau:** so với `workers2`, train 723 → 777 ảnh/s; infer 1.053 → 2.622 ảnh/s, tăng khoảng 2,5×; p95 infer 4,55 ms. Chờ dữ liệu ở tag này là 1,9 ms, tính 29,0 ms/step.
+- **Vì sao:** inference hưởng lợi rõ vì tiền xử lý ảnh nằm ngay trên GPU cùng model. Train chỉ tăng nhẹ do vốn đã thiên về compute; đưa thêm việc lên GPU không làm phần tính ResNet ngắn đi.
 
 ## infer-batch256
 
-- **Nút thắt:** inference batch 16 tạo nhiều lượt chạy nhỏ, chưa khai thác hết khả năng xử lý song song của T4.
+- **Nút thắt:** inference batch nhỏ chưa tận dụng tốt năng lực xử lý song song của T4.
 - **Đổi gì:** tăng batch inference lên 256.
-- **Số trước/sau:** inference tăng 2.622 → 6.744 ảnh/s; so với baseline là 3,5×. p95 tăng 4,55 → 27,25 ms; vẫn thấp hơn SLO 200 ms.
-- **Vì sao:** batch lớn tăng throughput nhưng mỗi batch mất lâu hơn và phải gom ảnh trước khi chạy. Với SLO hiện tại, độ trễ này vẫn còn dư địa; nếu SLO chặt hơn thì cần giảm batch hoặc giới hạn thời gian chờ gom batch.
+- **Số trước/sau:** infer 2.622 → 6.744 ảnh/s (3,5× so baseline); p95 tăng 4,55 → 27,25 ms. Mức này vẫn trong SLO 200 ms.
+- **Vì sao:** batch lớn tăng lượng ảnh xử lý mỗi lượt nhưng mỗi lượt mất lâu hơn. Đánh đổi throughput lấy latency vẫn chấp nhận được với SLO hiện tại.
 
 ## amp
 
-- **Nút thắt:** inference batch 256 đã tăng throughput, nhưng phép tính vẫn còn có thể chạy nhanh hơn trên T4.
-- **Đổi gì:** bật autocast fp16 và GradScaler cho train; inference dùng model half precision.
-- **Số trước/sau:** inference tăng 6.744 → 12.426 ảnh/s, khoảng 1,84×; p95 giảm 27,25 → 8,86 ms. Train tăng 766 → 890 ảnh/s.
-- **Vì sao:** T4 có Tensor Core hỗ trợ fp16, và STACK ghi nhận pipeline dùng autocast fp16 cùng channels-last. Đoạn này tận dụng phần cứng đó; agreement inference vẫn đạt 0,999 nên sai khác số học rất nhỏ.
+- **Nút thắt:** phép tính inference batch 256 còn có thể chạy nhanh hơn trên T4.
+- **Đổi gì:** bật autocast fp16 và GradScaler cho train; inference dùng half precision.
+- **Số trước/sau:** infer 6.744 → 12.426 ảnh/s; p95 27,25 → 8,86 ms. Train 766 → 890 ảnh/s.
+- **Vì sao:** T4 có Tensor Core hỗ trợ fp16; `STACK.md` ghi rõ pipeline dùng autocast fp16 trên T4 sm_75. Agreement inference vẫn đạt 0,999.
+
+## channels-last
+
+- **Nút thắt:** layout dữ liệu chưa khớp tốt với đường convolution tối ưu của cuDNN.
+- **Đổi gì:** chuyển model và tensor sang `channels_last`.
+- **Số trước/sau:** train 890 → 912 ảnh/s; infer 12.426 → 11.943 ảnh/s; p95 8,55 ms; chờ/tính 1,4/20,1 ms.
+- **Vì sao:** layout này có thể giúp convolution fp16, nhưng mức thay đổi ở lượt đo này nhỏ: train nhích lên, còn inference giảm nhẹ. Không phải tối ưu nào cũng cải thiện mọi chỉ số.
+
+## no-item-sync
+
+- **Nút thắt:** đồng bộ GPU với CPU khi lấy loss từng step có thể làm CPU chờ GPU.
+- **Đổi gì:** bỏ đồng bộ/lấy scalar loss từng item; giữ tensor trên GPU và gom về sau.
+- **Số trước/sau:** train 912 → 1.028 ảnh/s; infer 11.943 → 7.687 ảnh/s; p95 17,8 ms; chờ/tính 1,4/20,6 ms.
+- **Vì sao:** bỏ sync giúp train xếp công việc GPU liên tục hơn, nhưng inference ở lượt này giảm và p95 tăng. Vì vậy cần nhìn cả bộ chỉ số thay vì chỉ chọn theo train throughput.
 
 ## train-batch128
 
-- **Nút thắt:** train vẫn chạy batch 16, nên mỗi step xử lý ít ảnh so với phần chi phí cố định của một lượt forward/backward và launch kernel.
-- **Đổi gì:** tăng batch train từ 16 lên 128; các thiết lập tối ưu trước đó được giữ lại.
-- **Số trước/sau:** train tăng từ baseline 771 lên 4.792 ảnh/s, tức 6,2×; so với tag `amp` là 890 ảnh/s thì tăng khoảng 5,4×. Loss tail giảm từ 1,921 xuống 1,727.
-- **Vì sao:** mỗi step xử lý nhiều ảnh hơn nên chi phí cố định được chia cho nhiều ảnh; benchmark hoàn thành 10.000 ảnh trong 79 step thay vì 625. Loss thấp hơn là kết quả của lượt chạy này, không phải đảm bảo batch lớn luôn cải thiện loss; batch thay đổi số lần cập nhật và độ nhiễu gradient.
+- **Nút thắt:** batch train 16 xử lý ít ảnh mỗi step, chưa chia đều chi phí forward/backward và launch kernel.
+- **Đổi gì:** tăng batch train từ 16 lên 128.
+- **Số trước/sau:** so với tag ngay trước `no-item-sync`, train tăng 1.028 → 4.792 ảnh/s (**4,66×**); so với baseline là 6,2×. Loss tail giảm 1,921 → 1,727. Infer đạt 12.785 ảnh/s, p95 8,65 ms.
+- **Vì sao:** mỗi step xử lý gấp tám lần ảnh, còn số step mỗi epoch giảm từ 625 xuống 79. Loss thấp hơn là kết quả quan sát được ở lượt này; batch lớn cũng đổi số lần cập nhật và nhiễu gradient nên không khẳng định lúc nào cũng làm loss tốt hơn.
+
+## compile
+
+- **Nút thắt:** thử giảm overhead inference còn lại bằng cách compile model.
+- **Đổi gì:** bật `torch.compile` cho inference.
+- **Số trước/sau:** so với `train-batch128`, train 4.792 → 4.755 ảnh/s, infer 12.785 → 8.174 ảnh/s, p95 16,5 ms; cold start tăng lên 24,2 s. Chờ/tính là 1,5/50,9 ms.
+- **Vì sao:** compile làm tăng cold start rất nhiều mà throughput inference của lượt đo này lại giảm. Mình không export tag này; `train-batch128` nhanh và khởi động ổn định hơn.
 
 ## Kết luận
 
-Mình export `train-batch128`: đây là tag có train throughput cao nhất trong các lượt đã đo, inference đạt 12.785 ảnh/s, p95 8,65 ms và agreement 0,9995. Loss tail 1,727 cũng thấp hơn baseline 1,921.
-
-`T_cold = 0,29 s` trong `results/s1.json` là cold path của benchmark trong process Python đã chạy: tạo model, load weights, chuẩn bị inference (gồm compile nếu bật) và chạy batch đầu tiên. Nó không tính thời gian tạo pod, pull container image hay khởi tạo hạ tầng GPU.
+Mình export `train-batch128`: train đạt 4.792 ảnh/s, infer 12.785 ảnh/s, p95 8,65 ms và agreement 0,9995; loss tail 1,727 so với baseline 1,921. `T_cold = 0,29 s` trong `results/s1.json` là cold path benchmark trong process Python: tạo model, load weights, prepare/compile nếu bật và chạy batch đầu; thời gian đó không bao gồm khởi tạo pod hay pull image.
