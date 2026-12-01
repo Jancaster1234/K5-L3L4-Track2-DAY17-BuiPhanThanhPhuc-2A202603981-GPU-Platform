@@ -1,0 +1,7 @@
+{
+  "tag": "no-item-sync",
+  "data_wait_ms": 1.4293219996943662,
+  "compute_ms": 20.563696999943204,
+  "time": 1796146224.8049812,
+  "device": "cuda"
+}

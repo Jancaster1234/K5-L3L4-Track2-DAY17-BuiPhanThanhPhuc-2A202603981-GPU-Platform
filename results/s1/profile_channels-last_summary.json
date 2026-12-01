@@ -1,0 +1,7 @@
+{
+  "tag": "channels-last",
+  "data_wait_ms": 1.395859000240307,
+  "compute_ms": 20.06326899982014,
+  "time": 1796146191.3126864,
+  "device": "cuda"
+}
