@@ -28,6 +28,7 @@ INFER_BATCH = 256        # batch 16 leaves the GPU mostly idle between kernel la
 NUM_WORKERS = 2          # Colab/Kaggle give ~2 vCPU: overlap PIL work with GPU compute
 AMP = True               # fp16 on CUDA: T4 tensor cores only kick in for fp16 (no bf16 on sm_75)
 CHANNELS_LAST = True     # NHWC: the layout fp16 tensor-core convolutions in cuDNN prefer
+COMPILE = True           # torch.compile for inference only (compiling train would count in epoch time)
 MEAN, STD = (0.491, 0.482, 0.447), (0.247, 0.243, 0.262)
 
 
@@ -130,6 +131,10 @@ def prepare_for_inference(model, device):
     model = model.to(device).eval()
     if _use_amp(device):
         model = model.half()          # preprocess() casts its output to conv1's dtype
+    if COMPILE and device.type == "cuda":
+        # Fuses preprocessing + small kernels. Compilation happens on the first call, i.e.
+        # inside the bench's cold-start window: watch the `cold` column, not only img/s.
+        model = torch.compile(model)
     return model
 
 
