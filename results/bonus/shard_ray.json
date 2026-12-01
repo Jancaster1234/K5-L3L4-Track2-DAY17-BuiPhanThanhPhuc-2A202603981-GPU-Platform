@@ -1,0 +1,50 @@
+{
+  "n": 4,
+  "repeats": 5,
+  "ray_version": "2.60.1",
+  "ray_init_s": 14.164605099940673,
+  "ray_wall_s_median": 0.9541852998081595,
+  "mp_wall_s_median": 4.799628999782726,
+  "ray_last": {
+    "wall_s": 0.9947563000023365,
+    "missing": 0,
+    "duplicates": 0,
+    "imbalance": 1.0233333333333334,
+    "per_worker": {
+      "0": 1535,
+      "1": 1474,
+      "2": 1464,
+      "3": 1527
+    }
+  },
+  "mp_last": {
+    "missing": 0,
+    "duplicates": 0,
+    "imbalance": 1.0233333333333334,
+    "per_worker": {
+      "0": 1535,
+      "1": 1474,
+      "2": 1464,
+      "3": 1527
+    },
+    "wall_s": 4.835159000009298
+  },
+  "loc": {
+    "ray_runner": 22,
+    "mp_runner_distdata": 30
+  },
+  "time": 1796145889.5138643,
+  "fingerprint": {
+    "python": "3.12.0",
+    "os": "Windows 10",
+    "machine": "AMD64",
+    "cpu_count": 16,
+    "node_hash": "b2cf49d83da4",
+    "time": 1796145889.5138643,
+    "torch": "2.15.0+cpu",
+    "torch_cuda": null,
+    "torch_hip": null,
+    "cuda_available": false,
+    "mps_available": false
+  }
+}
