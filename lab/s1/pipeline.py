@@ -27,7 +27,8 @@ BATCH_SIZE = 16
 INFER_BATCH = 256        # batch 16 leaves the GPU mostly idle between kernel launches
 NUM_WORKERS = 2          # Colab/Kaggle give ~2 vCPU: overlap PIL work with GPU compute
 AMP = True               # fp16 on CUDA: T4 tensor cores only kick in for fp16 (no bf16 on sm_75)
-MEAN, STD =(0.491, 0.482, 0.447), (0.247, 0.243, 0.262)
+CHANNELS_LAST = True     # NHWC: the layout fp16 tensor-core convolutions in cuDNN prefer
+MEAN, STD = (0.491, 0.482, 0.447), (0.247, 0.243, 0.262)
 
 
 class ParcelImages(torch.utils.data.Dataset):
@@ -70,7 +71,10 @@ class ParcelResNet(ResNet):
             x = F.interpolate(x, size=(IMAGE_SIZE, IMAGE_SIZE), mode="bilinear", align_corners=False)
             x = x.add_(0.5).floor_().clamp_(0, 255)
         x = (x - self.pix_mean.float()) / self.pix_std.float()
-        return x.to(self.conv1.weight.dtype)
+        x = x.to(self.conv1.weight.dtype)
+        if CHANNELS_LAST:
+            x = x.contiguous(memory_format=torch.channels_last)
+        return x
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if x.dtype == torch.uint8:
@@ -79,7 +83,10 @@ class ParcelResNet(ResNet):
 
 
 def build_model() -> torch.nn.Module:
-    return ParcelResNet(num_classes=10)
+    model = ParcelResNet(num_classes=10)
+    if CHANNELS_LAST:
+        model = model.to(memory_format=torch.channels_last)   # .to(device) keeps the layout
+    return model
 
 
 def make_optimizer(model):
